@@ -159,6 +159,8 @@ def main(paths):
 def summary(reason):
     """제개정이유의 '개정이유 및 주요내용' 첫 문단을 그대로 가져온다(요약하거나 고쳐 쓰지 않음)."""
     for t in reason:
+        if re.fullmatch(r"<[^<>]*>", t):  # '< 제정이유 >' 같은 소제목 줄
+            continue
         if t.startswith("[") or t.startswith("◇") or t.startswith("<법") or t.startswith("※"):
             continue
         return t
