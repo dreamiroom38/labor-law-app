@@ -49,8 +49,13 @@ async function lawFetch(OC) {
     S.step = "본문";
     let n = 0;
     for (const it of S.items) {
-      const j = await get("/DRF/lawService.do", { target: "law", MST: it.search["법령일련번호"] });
+      // 한 법이 여러 날짜에 나뉘어 시행되면 MST만으로는 아직 시행 전인 본문이 올 수 있어,
+      // 현행 시행일자를 지정해(target=eflaw) 오늘 시행 중인 본문을 받는다
+      const efYd = it.search["시행일자"];
+      const j = await get("/DRF/lawService.do", { target: "eflaw", MST: it.search["법령일련번호"], efYd });
       if (!j?.["법령"]) throw new Error(it.search["법령명한글"] + " 본문 응답이 이상합니다: " + JSON.stringify(j).slice(0, 300));
+      const got = j["법령"]["기본정보"]["시행일자"];
+      if (got !== efYd) throw new Error(it.search["법령명한글"] + " 시행일자가 다릅니다: " + efYd + " / " + got);
       it.body = j["법령"];
       S.log.push("본문 " + it.search["법령명한글"] + " (" + ++n + "/" + S.items.length + ")");
     }
@@ -58,10 +63,11 @@ async function lawFetch(OC) {
     const out = JSON.stringify({ fetchedAt: new Date().toISOString(), source: "국가법령정보센터 Open API (law.go.kr)", missing: S.missing, items: S.items })
       .split("OC=" + OC).join("OC=");
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, "");
-    const a = document.createElement("a");
+    // XML 페이지에서 실행해도 내려받기가 되도록 HTML 요소로 만든다
+    const a = document.createElementNS("http://www.w3.org/1999/xhtml", "a");
     a.href = URL.createObjectURL(new Blob([out], { type: "application/json" }));
     a.download = "laws-raw-" + stamp + ".json";
-    document.body.appendChild(a); a.click();
+    (document.body || document.documentElement).appendChild(a); a.click();
     S.size = out.length; S.file = a.download;
   } catch (e) { S.error = e.message; }
   S.done = true;
